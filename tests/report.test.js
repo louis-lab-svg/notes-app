@@ -8,7 +8,7 @@ const notes = [
 ];
 const ignored = [
   { path: 'Carte.canvas', reason: 'pas une note (.canvas)' },
-  { path: '.obsidian/app.json', reason: 'fichier caché ou réglages Obsidian' },
+  { path: '.obsidian/app.json', reason: 'fichier caché (réglages Obsidian, fichiers système du Mac)' },
 ];
 
 describe('rapport des liens introuvables', () => {

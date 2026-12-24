@@ -29,7 +29,9 @@
         <div class="sidebar-foot">
           <button id="btn-export" class="btn" type="button">Exporter</button>
           <button id="btn-import" class="btn" type="button">Importer</button>
+          <button id="btn-import-vault" class="btn wide" type="button" hidden>Importer un coffre (dossier)</button>
           <input id="import-input" type="file" multiple hidden />
+          <input id="vault-input" type="file" webkitdirectory multiple hidden />
         </div>
       </aside>
       <div id="backdrop"></div>
@@ -72,6 +74,13 @@
         </section>
       </main>
     </div>
+    <dialog id="import-report" aria-labelledby="import-report-title">
+      <h2 id="import-report-title">Import</h2>
+      <div id="import-report-body"></div>
+      <div class="dialog-actions">
+        <button id="import-report-close" class="btn primary" type="button">OK</button>
+      </div>
+    </dialog>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

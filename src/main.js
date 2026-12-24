@@ -13,7 +13,8 @@ import { getBacklinks, renameLinks, buildGraph } from './core/links.js';
 import { renderNoteList } from './ui/sidebar.js';
 import { renderBacklinks } from './ui/backlinks.js';
 import { showGraph, fitGraph } from './ui/graph.js';
-import { buildZip, saveZip, loadFileList, readFiles, planImport } from './io/zip.js';
+import { buildZip, saveZip, loadFileList, readFiles } from './io/zip.js';
+import { planMerge, sourceOf } from './io/merge.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -149,44 +150,74 @@ async function exportNotes() {
 }
 
 async function importFiles(fileList) {
-  const { notes: imported, ignored } = readFiles(await loadFileList(fileList));
-  if (!imported.length) {
-    alert('Aucune note trouvée. Choisissez des fichiers .md ou un fichier .zip.');
+  closeSidebar();
+  showImportReport({ busy: true });
+  let read;
+  try {
+    read = readFiles(await loadFileList(fileList));
+  } catch (e) {
+    showImportReport({ error: `Lecture impossible : ${e.message}` });
     return;
   }
-  const { toCreate, toReplace } = planImport(state.notes, imported);
-  let replace = false;
-  if (toReplace.length) {
-    const names = toReplace.slice(0, 5).map((r) => `• ${r.existing.title}`).join('\n');
-    const more = toReplace.length > 5 ? `\n… et ${toReplace.length - 5} autre(s)` : '';
-    replace = confirm(
-      `${toReplace.length} note(s) existent déjà :\n${names}${more}\n\n` +
-        'OK = les remplacer par la version importée\nAnnuler = garder mes versions actuelles',
-    );
+  const { notes: imported, ignored } = read;
+  if (!imported.length) {
+    showImportReport({ error: 'Aucune note trouvée. Choisissez un dossier, des fichiers .md ou un fichier .zip.', ignored });
+    return;
   }
   await flushSave();
-  for (const n of toCreate) {
+  const plan = planMerge(state.notes, imported);
+  const now = Date.now();
+  const changed = [];
+  for (const n of plan.create) {
     const note = createNote(n.title, n.content, n.folder);
+    note.source = sourceOf(n);
+    note.updatedAt = now;
     state.notes.push(note);
-    await store.put(note);
+    changed.push(note);
   }
-  if (replace) {
-    for (const r of toReplace) {
-      r.existing.content = r.content;
-      r.existing.folder = r.folder;
-      await store.put(r.existing);
-    }
+  for (const { note, n } of plan.update) {
+    // Le titre suit le fichier ; les [[liens]] restent valables car on garde le même titre
+    // sauf renommage dans le coffre (les autres notes du coffre arrivent déjà à jour).
+    Object.assign(note, { title: n.title, content: n.content, folder: n.folder, source: sourceOf(n), updatedAt: now });
+    changed.push(note);
   }
-  const replaced = replace ? toReplace.length : 0;
-  const kept = toReplace.length - replaced;
-  let msg = `Import terminé : ${toCreate.length} note(s) ajoutée(s), ${replaced} remplacée(s)`;
-  if (kept) msg += `, ${kept} gardée(s) telle(s) quelle(s)`;
-  if (ignored.length) msg += `.\n${ignored.length} fichier(s) ignoré(s) (pas des notes .md).`;
-  alert(msg);
-  closeSidebar();
+  for (const { note, n } of plan.unchanged) {
+    // Même texte : on retient seulement l'origine (pour les prochains réimports), sans changer la date.
+    note.source = sourceOf(n);
+    changed.push(note);
+  }
+  await store.putMany(changed);
+  showImportReport({ plan, ignored });
   if (state.current) showNote(state.current);
   else route();
   refreshSidebar();
+}
+
+/** Fenêtre de récapitulatif de l'import. */
+function showImportReport({ busy, error, plan, ignored = [] }) {
+  const dlg = $('import-report');
+  const body = $('import-report-body');
+  const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const section = (title, items, line, open = false) =>
+    items.length
+      ? `<details${open ? ' open' : ''}><summary>${title} : <strong>${items.length}</strong></summary><ul>${items
+          .slice(0, 300)
+          .map((x) => `<li>${line(x)}</li>`)
+          .join('')}${items.length > 300 ? `<li>… et ${items.length - 300} autre(s)</li>` : ''}</ul></details>`
+      : `<p class="muted">${title} : 0</p>`;
+  if (busy) body.innerHTML = '<p>Lecture des fichiers…</p>';
+  else if (error) body.innerHTML = `<p>${esc(error)}</p>` + section('Fichiers ignorés', ignored, (i) => `${esc(i.path)} — ${esc(i.reason)}`);
+  else {
+    body.innerHTML =
+      section('Notes ajoutées', plan.create, (n) => esc(n.path || n.title)) +
+      section('Notes mises à jour', plan.update, (u) => `${esc(u.n.path || u.n.title)} — ${esc(u.why)}`) +
+      section('Notes déjà à jour', plan.unchanged, (u) => esc(u.n.path || u.n.title)) +
+      section('Gardées telles quelles (version de l’appli)', plan.keep, (k) => `${esc(k.note.title)} — ${esc(k.why)}`, true) +
+      section('Fichiers ignorés', ignored, (i) => `${esc(i.path)} — ${esc(i.reason)}`) +
+      '<p class="muted">Les notes de l’appli absentes de l’import ne sont jamais supprimées.</p>';
+  }
+  $('import-report-close').hidden = Boolean(busy);
+  if (!dlg.open) dlg.showModal();
 }
 
 // ---------- Affichage ----------
@@ -298,6 +329,16 @@ function bindEvents() {
     await importFiles(e.target.files);
     e.target.value = ''; // permet de réimporter le même fichier
   });
+  // « Importer un coffre » : choisir directement le dossier du coffre (ordinateur seulement ;
+  // l'iPhone ne sait pas choisir un dossier → on y importe le coffre en .zip avec « Importer »).
+  const canPickFolder = 'webkitdirectory' in document.createElement('input') && !matchMedia('(pointer: coarse)').matches;
+  $('btn-import-vault').hidden = !canPickFolder;
+  $('btn-import-vault').addEventListener('click', () => $('vault-input').click());
+  $('vault-input').addEventListener('change', async (e) => {
+    await importFiles(e.target.files);
+    e.target.value = '';
+  });
+  $('import-report-close').addEventListener('click', () => $('import-report').close());
   $('btn-menu').addEventListener('click', openSidebar);
   $('backdrop').addEventListener('click', closeSidebar);
   // Toucher une note dans la liste referme le menu (même si c'est la note déjà ouverte).

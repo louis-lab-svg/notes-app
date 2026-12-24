@@ -20,6 +20,9 @@ export const store = {
     return note;
   },
 
+  /** Enregistre plusieurs notes d'un coup (import), en gardant leur date `updatedAt`. */
+  putMany: (notes) => backend.putMany(notes),
+
   /** Supprime une note. */
   remove: (id) => backend.remove(id),
 };

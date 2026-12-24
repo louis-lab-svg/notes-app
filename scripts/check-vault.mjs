@@ -9,9 +9,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { readFiles } from '../src/io/zip.js';
+import { readFiles, isNoteFile } from '../src/io/zip.js';
 import { unresolvedLinks, groupByReason } from '../src/io/report.js';
 import { splitFrontmatter } from '../src/core/frontmatter.js';
+import { planMerge, sourceOf } from '../src/io/merge.js';
 import { toHtml, parseCallout } from '../src/core/markdown.js';
 
 const args = process.argv.slice(2);
@@ -36,9 +37,9 @@ const files = [];
     else if (e.isFile()) {
       // Même forme que dans l'appli : « Nom du coffre/dossier/note.md »
       const rel = [path.basename(vault), ...path.relative(vault, abs).split(path.sep)].join('/');
-      // On ne lit le contenu que des notes ; les autres fichiers sont seulement nommés.
-      const isMd = /\.(md|markdown)$/i.test(e.name);
-      files.push({ name: rel, bytes: isMd ? new Uint8Array(fs.readFileSync(abs)) : new Uint8Array() });
+      // On ne lit le contenu que des notes ; les autres fichiers sont seulement nommés (comme dans l'appli).
+      const bytes = isNoteFile(e.name) ? new Uint8Array(fs.readFileSync(abs)) : null;
+      files.push({ name: rel, bytes, mtime: fs.statSync(abs).mtimeMs });
     }
   }
 })(vault);
@@ -54,7 +55,11 @@ const show = (lines) => {
 
 console.log(`\nCoffre : ${vault}`);
 console.log(`Fichiers trouvés : ${files.length}`);
-console.log(`\n✅ Notes importées : ${notes.length}`);
+console.log(`\n✅ Notes importées : ${notes.length} (dans ${new Set(notes.map((n) => n.folder)).size} dossier(s))`);
+// Réimport simulé : les notes déjà importées doivent toutes être « déjà à jour », sans doublon.
+const once = notes.map((n, i) => ({ id: String(i), title: n.title, content: n.content, folder: n.folder, updatedAt: 0, source: sourceOf(n) }));
+const again = planMerge(once, notes);
+console.log(`🔁 Réimport simulé : ${again.create.length} ajout(s), ${again.update.length} mise(s) à jour, ${again.unchanged.length} déjà à jour, ${again.keep.length} gardée(s)`);
 
 console.log(`\n⏭️  Fichiers ignorés : ${ignored.length}`);
 for (const [reason, items] of groupByReason(ignored)) {

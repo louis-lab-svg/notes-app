@@ -12,6 +12,7 @@ import os from 'node:os';
 import { readFiles } from '../src/io/zip.js';
 import { unresolvedLinks, groupByReason } from '../src/io/report.js';
 import { splitFrontmatter } from '../src/core/frontmatter.js';
+import { toHtml, parseCallout } from '../src/core/markdown.js';
 
 const args = process.argv.slice(2);
 const all = args.includes('--tout');
@@ -72,5 +73,20 @@ const withProps = fms.filter((x) => x.fm.raw !== null);
 const badProps = withProps.filter((x) => x.fm.error);
 console.log(`\n🏷️  Propriétés : ${withProps.length} note(s) en ont, ${badProps.length} illisible(s) (affichées telles quelles)`);
 show(badProps.map((x) => x.n.title));
+
+// Rendu complet de chaque note en mémoire, pour repérer ce qui resterait affiché en clair.
+const rendered = notes.map((n) => ({ n, html: toHtml(n.content) }));
+const nCallouts = rendered.reduce((s, r) => s + (r.html.match(/class="callout"/g) || []).length, 0);
+const withCallouts = rendered.filter((r) => r.html.includes('class="callout"'));
+const unknown = new Set();
+for (const n of notes) for (const m of n.content.matchAll(/^[>\s]*>\s*\[!([^\]\s]+)\]/gm)) {
+  if (parseCallout(`[!${m[1]}]`).kind === 'note' && !/^note$/i.test(m[1])) unknown.add(m[1]);
+}
+// « [!x] » encore visible hors code = callout non reconnu
+const leftover = rendered.filter((r) => /\[![^\]\s]+\]/.test(r.html.replace(/<pre>[\s\S]*?<\/pre>|<code>[\s\S]*?<\/code>/g, '')));
+console.log(`\n🗂️  Callouts : ${nCallouts} dans ${withCallouts.length} note(s)` +
+  (unknown.size ? ` — types inconnus d’Obsidian (affichés comme « note ») : ${[...unknown].join(', ')}` : ''));
+console.log(`   • notes où un « [!…] » reste affiché en clair : ${leftover.length}`);
+show(leftover.map((r) => r.n.title));
 
 console.log('\n(Lecture seule : aucun fichier n’a été écrit.)\n');

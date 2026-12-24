@@ -37,6 +37,68 @@ md.use({
   ],
 });
 
+// ---------- Callouts Obsidian : « > [!type]± Titre » ----------
+// Types reconnus par Obsidian (avec leurs synonymes) → famille de couleur + icône.
+const CALLOUTS = {
+  note: { icon: '✏️' },
+  abstract: { icon: '📋', aliases: ['summary', 'tldr'] },
+  info: { icon: 'ℹ️' },
+  todo: { icon: '☑️' },
+  tip: { icon: '💡', aliases: ['hint', 'important'] },
+  success: { icon: '✅', aliases: ['check', 'done'] },
+  question: { icon: '❓', aliases: ['help', 'faq'] },
+  warning: { icon: '⚠️', aliases: ['caution', 'attention'] },
+  failure: { icon: '❌', aliases: ['fail', 'missing'] },
+  danger: { icon: '⚡', aliases: ['error'] },
+  bug: { icon: '🐞' },
+  example: { icon: '📑' },
+  quote: { icon: '💬', aliases: ['cite'] },
+};
+const CALLOUT_KIND = new Map();
+for (const [kind, { aliases = [] }] of Object.entries(CALLOUTS)) {
+  CALLOUT_KIND.set(kind, kind);
+  for (const a of aliases) CALLOUT_KIND.set(a, kind);
+}
+const CALLOUT_HEAD = /^\[!([^\]\s]+)\]([+-]?)[ \t]*(.*)$/;
+
+/** Décode une citation qui est un callout → { type, kind, fold, title, body } ou null. */
+export function parseCallout(quoteText) {
+  const [first, ...rest] = quoteText.split('\n');
+  const m = first.trim().match(CALLOUT_HEAD);
+  if (!m) return null;
+  const type = m[1].toLowerCase();
+  return {
+    type,
+    kind: CALLOUT_KIND.get(type) || 'note', // type inconnu : affiché comme une « note », comme Obsidian
+    fold: m[2] || null, // '-' = replié, '+' = déplié, null = pas repliable
+    title: m[3].trim(),
+    body: rest.join('\n'),
+  };
+}
+
+function calloutHtml(c) {
+  const defaultTitle = c.type.charAt(0).toUpperCase() + c.type.slice(1);
+  const icon = CALLOUTS[c.kind].icon;
+  const title =
+    `<span class="callout-icon" aria-hidden="true">${icon}</span>` +
+    `<span class="callout-title-inner">${c.title ? inline(c.title) : escapeHtml(defaultTitle)}</span>`;
+  const body = c.body.trim() ? `<div class="callout-content">${md.parse(c.body)}</div>` : '';
+  const attrs = `class="callout" data-callout="${escapeHtml(c.kind)}"`;
+  if (c.fold) {
+    return `<details ${attrs}${c.fold === '+' ? ' open' : ''}><summary class="callout-title">${title}</summary>${body}</details>\n`;
+  }
+  return `<div ${attrs}><div class="callout-title">${title}</div>${body}</div>\n`;
+}
+
+md.use({
+  renderer: {
+    blockquote(token) {
+      const c = parseCallout(token.text);
+      return c ? calloutHtml(c) : false; // false = citation normale
+    },
+  },
+});
+
 // ---------- Propriétés (bloc YAML du haut de la note) ----------
 
 /** Une valeur de propriété : le Markdown en ligne est interprété ([[liens]], adresses web…). */

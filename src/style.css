@@ -308,6 +308,91 @@ body {
   padding: 4px 8px;
 }
 
+/* ---------- Callouts Obsidian (> [!type]) ---------- */
+.markdown .callout {
+  --c: 8, 109, 221; /* couleur du type, en R, G, B */
+  margin: 1em 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border-left: 4px solid rgb(var(--c));
+  background: rgba(var(--c), 0.09);
+}
+.markdown .callout[data-callout='abstract'],
+.markdown .callout[data-callout='tip'] {
+  --c: 0, 168, 168;
+}
+.markdown .callout[data-callout='todo'],
+.markdown .callout[data-callout='info'] {
+  --c: 8, 109, 221;
+}
+.markdown .callout[data-callout='success'] {
+  --c: 8, 160, 70;
+}
+.markdown .callout[data-callout='question'],
+.markdown .callout[data-callout='warning'] {
+  --c: 236, 117, 0;
+}
+.markdown .callout[data-callout='failure'],
+.markdown .callout[data-callout='danger'],
+.markdown .callout[data-callout='bug'] {
+  --c: 233, 49, 71;
+}
+.markdown .callout[data-callout='example'] {
+  --c: 120, 82, 238;
+}
+.markdown .callout[data-callout='quote'] {
+  --c: 158, 158, 158;
+}
+@media (prefers-color-scheme: dark) {
+  .markdown .callout {
+    background: rgba(var(--c), 0.14);
+  }
+}
+.markdown .callout-title {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-weight: 600;
+  color: rgb(var(--c));
+}
+.markdown .callout-icon {
+  flex-shrink: 0;
+  font-size: 0.95em;
+}
+.markdown .callout-title-inner {
+  color: var(--text);
+}
+/* Repliables : une flèche qui tourne, toute la ligne de titre est cliquable (assez grande pour le doigt). */
+.markdown details.callout > summary {
+  cursor: pointer;
+  list-style: none;
+  min-height: 28px;
+}
+.markdown details.callout > summary::-webkit-details-marker {
+  display: none;
+}
+.markdown details.callout > summary::after {
+  content: '›';
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 1.3em;
+  line-height: 1;
+  color: rgb(var(--c));
+  transition: transform 0.15s ease;
+}
+.markdown details.callout[open] > summary::after {
+  transform: rotate(90deg);
+}
+.markdown .callout-content {
+  margin-top: 6px;
+}
+.markdown .callout-content > :first-child {
+  margin-top: 0;
+}
+.markdown .callout-content > :last-child {
+  margin-bottom: 0;
+}
+
 /* ---------- Bloc « Propriétés » (YAML du haut de la note) ---------- */
 .markdown details.props {
   margin: 0 0 1.2em;

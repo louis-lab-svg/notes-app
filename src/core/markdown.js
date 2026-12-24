@@ -2,6 +2,7 @@
 // DOMPurify pour qu'une note (importée par exemple) ne puisse pas exécuter de code.
 import { Marked } from 'marked';
 import DOMPurify from 'dompurify';
+import katex from 'katex';
 import { parseLinkInner } from './links.js';
 import { splitFrontmatter, tagsOf } from './frontmatter.js';
 
@@ -33,6 +34,54 @@ md.use({
         const cls = noteExists(token.target) ? 'wikilink' : 'wikilink missing';
         return `<a href="#" class="${cls}" data-target="${escapeHtml(token.target)}">${escapeHtml(token.text)}</a>`;
       },
+    },
+  ],
+});
+
+// ---------- Formules LaTeX : $…$ (dans le texte) et $$…$$ (centrées), avec KaTeX ----------
+// Mêmes règles qu'Obsidian : « $ » ouvrant suivi d'un caractère non blanc, « $ » fermant précédé
+// d'un caractère non blanc et pas suivi d'un chiffre ; « \$ » est un vrai dollar.
+// Ainsi « 5 $ et 10 $ » reste du texte.
+const INLINE_MATH = /^\$(?!\s)((?:\\.|[^\\$\n])+?)(?<!\s)\$(?!\d)/;
+const DISPLAY_MATH = /^\$\$([\s\S]+?)\$\$/;
+const BLOCK_MATH = /^ {0,3}\$\$([\s\S]+?)\$\$[ \t]*(?:\n|$)/;
+
+function mathHtml(tex, display) {
+  return katex.renderToString(tex.trim(), {
+    displayMode: display,
+    throwOnError: false, // une formule fausse s'affiche en rouge au lieu de casser la note
+    strict: 'ignore',
+    output: 'htmlAndMathml',
+  });
+}
+
+md.use({
+  extensions: [
+    {
+      name: 'mathBlock',
+      level: 'block',
+      start: (src) => src.match(/^ {0,3}\$\$/m)?.index,
+      tokenizer(src) {
+        const m = BLOCK_MATH.exec(src);
+        if (m) return { type: 'mathBlock', raw: m[0], tex: m[1] };
+      },
+      renderer: (t) => `<div class="math-block">${mathHtml(t.tex, true)}</div>\n`,
+    },
+    {
+      name: 'math',
+      level: 'inline',
+      start(src) {
+        // Premier « $ » non échappé
+        const m = src.match(/(?<!\\)\$/);
+        return m ? m.index : undefined;
+      },
+      tokenizer(src) {
+        let m = DISPLAY_MATH.exec(src);
+        if (m) return { type: 'math', raw: m[0], tex: m[1], display: true };
+        m = INLINE_MATH.exec(src);
+        if (m) return { type: 'math', raw: m[0], tex: m[1], display: false };
+      },
+      renderer: (t) => mathHtml(t.tex, t.display),
     },
   ],
 });

@@ -94,4 +94,14 @@ console.log(`\n🗂️  Callouts : ${nCallouts} dans ${withCallouts.length} note
 console.log(`   • notes où un « [!…] » reste affiché en clair : ${leftover.length}`);
 show(leftover.map((r) => r.n.title));
 
+const withMath = rendered.filter((r) => r.html.includes('class="katex'));
+const nMath = rendered.reduce((s, r) => s + (r.html.match(/<span class="katex">/g) || []).length, 0);
+// KaTeX marque en rouge (katex-error) une formule qu'il ne sait pas dessiner
+const mathErrors = rendered.flatMap((r) =>
+  [...r.html.matchAll(/class="katex-error" title="([^"]*)"/g)].map((m) => `${r.n.title} : ${m[1].replace(/&#x27;/g, "'").slice(0, 90)}`),
+);
+console.log(`\n🧮 Formules : ${nMath} dans ${withMath.length} note(s) — ${mathErrors.length} que KaTeX ne sait pas dessiner`);
+show(withMath.map((r) => r.n.title));
+if (mathErrors.length) show(mathErrors);
+
 console.log('\n(Lecture seule : aucun fichier n’a été écrit.)\n');

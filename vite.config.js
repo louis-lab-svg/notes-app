@@ -27,7 +27,7 @@ export default defineConfig(({ command, isPreview }) => ({
       },
       workbox: {
         // Tous les fichiers de l'appli sont gardés sur l'appareil → marche hors connexion.
-        globPatterns: ['**/*.{js,css,html,png,svg}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'], // woff2 = polices des formules (KaTeX)
       },
     }),
   ],

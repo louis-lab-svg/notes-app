@@ -15,7 +15,7 @@
 - [x] 2. Callouts `> [!type]`, repliables (`-` fermé, `+` ouvert), colorés par type
 - [x] 3. Dossiers : chaque note garde son dossier, arborescence dans la barre latérale, export avec dossiers
 - [x] 4. Importer un coffre (dossier sur Mac, .zip sur iPhone) ; réimport sans doublon, la version la plus récente gagne, récapitulatif
-- [ ] 5. Formules `$…$` / `$$…$$` avec KaTeX (règles d'Obsidian, hors connexion)
+- [x] 5. Formules `$…$` / `$$…$$` avec KaTeX (règles d'Obsidian, hors connexion)
 - [ ] 6. Liens `.canvas` / `.base` / `file://` et blocs ```` ```query ```` (`path:` et `tag:`)
 - [ ] 7. Captures PC + téléphone, README « Importer mon coffre Obsidian », mise en ligne
 

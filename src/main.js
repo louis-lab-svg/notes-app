@@ -4,6 +4,7 @@
 //   #/n/<id>   → ouvre une note
 //   #/graphe   → la vue graphe
 // Utiliser l'adresse permet au bouton « retour » du téléphone de fonctionner.
+import 'katex/dist/katex.min.css'; // mise en forme des formules (polices incluses, marche hors connexion)
 import './style.css';
 import { store, requestPersistence } from './storage/store.js';
 import { createNote, cleanTitle, findByTitle, uniqueTitle } from './core/notes.js';

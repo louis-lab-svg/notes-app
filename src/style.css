@@ -412,6 +412,20 @@ body {
   padding: 4px 8px;
 }
 
+/* ---------- Formules (KaTeX) ---------- */
+.markdown .katex {
+  font-size: 1.08em;
+}
+.markdown .math-block {
+  margin: 0.8em 0;
+  overflow-x: auto; /* une longue formule défile au lieu de déborder sur téléphone */
+  overflow-y: hidden;
+}
+.markdown td .katex,
+.markdown .callout-title .katex {
+  font-size: 1em;
+}
+
 /* ---------- Callouts Obsidian (> [!type]) ---------- */
 .markdown .callout {
   --c: 8, 109, 221; /* couleur du type, en R, G, B */

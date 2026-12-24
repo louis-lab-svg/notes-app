@@ -13,8 +13,8 @@ describe('export / import', () => {
     const { notes: back, ignored } = readFiles([{ name: 'notes.zip', bytes: zip }]);
     expect(ignored).toEqual([]);
     expect(back).toEqual([
-      { title: 'Accueil', content: notes[0].content },
-      { title: 'Idées d’été', content: notes[1].content },
+      { title: 'Accueil', content: notes[0].content, folder: '', path: 'Accueil.md' },
+      { title: 'Idées d’été', content: notes[1].content, folder: '', path: 'Idées d’été.md' },
     ]);
   });
 
@@ -29,13 +29,39 @@ describe('export / import', () => {
       'Coffre/Autre/Plan.md': strToU8('doublon'),
     });
     const { notes: got, ignored } = readFiles([{ name: 'vault.zip', bytes: zip }]);
+    // Le dossier « Coffre » (nom du coffre) est retiré ; les sous-dossiers sont gardés.
     expect(got).toEqual([
-      { title: 'Plan', content: 'plan' },
-      { title: 'Journal', content: 'journal' },
+      { title: 'Plan', content: 'plan', folder: 'Projets', path: 'Projets/Plan.md' },
+      { title: 'Journal', content: 'journal', folder: '', path: 'Journal.markdown' },
     ]);
     expect(ignored).toContainEqual({ path: 'Coffre/image.png', reason: 'pas une note (.png)' });
     expect(ignored).toContainEqual({ path: 'Coffre/.obsidian/app.json', reason: 'fichier caché ou réglages Obsidian' });
-    expect(ignored.find((i) => i.path === 'Plan.md').reason).toMatch(/en double/);
+    expect(ignored).toContainEqual({ path: 'Autre/Plan.md', reason: 'en double (même titre que Projets/Plan.md)' });
+  });
+
+  it('garde les dossiers : import, puis export, puis réimport', () => {
+    const vault = [
+      { name: 'Mon coffre/Accueil.md', bytes: strToU8('accueil') },
+      { name: 'Mon coffre/03 Ressources/Finances/Bourse.md', bytes: strToU8('bourse') },
+      { name: 'Mon coffre/01 Projets/Plan.md', bytes: strToU8('plan') },
+    ];
+    const { notes: got } = readFiles(vault);
+    expect(got.map((n) => [n.title, n.folder])).toEqual([
+      ['Accueil', ''],
+      ['Bourse', '03 Ressources/Finances'],
+      ['Plan', '01 Projets'],
+    ]);
+    const again = readFiles([{ name: 'export.zip', bytes: buildZip(got) }]).notes;
+    expect(again.map((n) => [n.title, n.folder])).toEqual(got.map((n) => [n.title, n.folder]));
+  });
+
+  it('un coffre sans note à la racine garde quand même son 1er niveau de dossiers', () => {
+    // Choisir le dossier « Mon coffre » : tous les chemins commencent par « Mon coffre/ » → retiré.
+    const { notes: got } = readFiles([
+      { name: 'Mon coffre/01 Projets/A.md', bytes: strToU8('a') },
+      { name: 'Mon coffre/02 Domaines/B.md', bytes: strToU8('b') },
+    ]);
+    expect(got.map((n) => n.folder)).toEqual(['01 Projets', '02 Domaines']);
   });
 
   it('n’ouvre pas un .zip rangé dans un dossier du coffre, et survit à un .zip illisible', () => {

@@ -104,6 +104,57 @@ body {
   background: var(--accent);
   color: var(--accent-text);
 }
+/* Dossiers repliables (arborescence) */
+#note-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 12px;
+  border-left: 1px solid var(--border);
+  margin-left: 11px;
+}
+#note-list summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  color: var(--text);
+  user-select: none;
+  -webkit-user-select: none;
+}
+#note-list summary::-webkit-details-marker {
+  display: none;
+}
+#note-list summary::before {
+  content: '›';
+  display: inline-block;
+  width: 10px;
+  color: var(--muted);
+  font-size: 1.1em;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+#note-list details[open] > summary::before {
+  transform: rotate(90deg);
+}
+#note-list summary:hover {
+  background: var(--bg-hover);
+}
+#note-list .folder-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#note-list .folder-count {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.8em;
+}
 .sidebar-foot {
   display: flex;
   gap: 8px;
@@ -472,7 +523,8 @@ body {
     z-index: 10;
     background: rgba(0, 0, 0, 0.35);
   }
-  #note-list a {
+  #note-list a,
+  #note-list summary {
     padding: 12px 10px; /* plus grand pour le doigt */
   }
   #topbar {

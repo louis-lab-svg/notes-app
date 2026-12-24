@@ -34,9 +34,9 @@ export function uniqueTitle(notes, base = 'Sans titre') {
   return title;
 }
 
-/** Fabrique une nouvelle note (pas encore enregistrée). */
-export function createNote(title, content = '') {
-  return { id: newId(), title, content, updatedAt: Date.now() };
+/** Fabrique une nouvelle note (pas encore enregistrée). `folder` : « 01 Projets/Sous-dossier », ou '' (racine). */
+export function createNote(title, content = '', folder = '') {
+  return { id: newId(), title, content, folder, updatedAt: Date.now() };
 }
 
 /** Notes triées par titre, dans l'ordre alphabétique français. */

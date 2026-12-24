@@ -8,7 +8,9 @@ import { cleanTitle, titleKey, findByTitle } from '../core/notes.js';
 export function buildZip(notes) {
   const files = {};
   for (const note of notes) {
-    files[`${note.title}.md`] = [strToU8(note.content), { mtime: new Date(note.updatedAt || Date.now()) }];
+    // Chaque note retourne dans son dossier, pour retrouver la même organisation dans Obsidian.
+    const path = note.folder ? `${note.folder}/${note.title}.md` : `${note.title}.md`;
+    files[path] = [strToU8(note.content), { mtime: new Date(note.updatedAt || Date.now()) }];
   }
   return zipSync(files);
 }
@@ -45,7 +47,7 @@ export function readFiles(files) {
   const add = (path, bytes) => {
     if (path.endsWith('/')) return; // simple dossier dans le .zip
     const c = classifyPath(path);
-    if (c.title) found.push({ title: c.title, content: decode(bytes) });
+    if (c.title) found.push({ title: c.title, content: decode(bytes), path: path.normalize('NFC') });
     else ignored.push({ path, reason: c.reason });
   };
   for (const { name, bytes } of files) {
@@ -64,18 +66,36 @@ export function readFiles(files) {
       add(name, bytes);
     }
   }
-  // Deux fichiers avec le même titre (dans deux dossiers différents) : on garde le premier.
-  const seen = new Set();
+  // Le dossier de chaque note, sans le dossier « racine » du coffre lui-même
+  // (« Mon coffre/01 Projets/Plan.md » → dossier « 01 Projets »).
+  const root = commonRoot(found.map((n) => n.path));
+  for (const n of found) {
+    const parts = n.path.split('/').slice(root ? 1 : 0, -1);
+    n.folder = parts.map((p) => p.trim()).filter(Boolean).join('/');
+    n.path = (root ? n.path.slice(root.length + 1) : n.path);
+  }
+  // Deux fichiers avec le même titre (dans deux dossiers différents) : on garde le premier,
+  // car les liens [[Titre]] ne sauraient pas lequel viser.
+  const seen = new Map();
   const notes = [];
   for (const n of found) {
     const key = titleKey(n.title);
-    if (seen.has(key)) ignored.push({ path: `${n.title}.md`, reason: 'en double (même titre qu’une autre note)' });
-    else {
-      seen.add(key);
+    if (seen.has(key)) {
+      ignored.push({ path: n.path, reason: `en double (même titre que ${seen.get(key)})` });
+    } else {
+      seen.set(key, n.path);
       notes.push(n);
     }
   }
   return { notes, ignored };
+}
+
+/** Le premier dossier commun à TOUS les chemins (le nom du coffre), ou '' s'il n'y en a pas. */
+function commonRoot(paths) {
+  if (!paths.length) return '';
+  const first = paths[0].split('/')[0];
+  const shared = paths.every((p) => p.includes('/') && p.split('/')[0] === first);
+  return shared ? first : '';
 }
 
 /** Sépare les notes importées en « nouvelles » et « déjà existantes » (même titre). */
@@ -84,7 +104,7 @@ export function planImport(existingNotes, imported) {
   const toReplace = [];
   for (const n of imported) {
     const existing = findByTitle(existingNotes, n.title);
-    if (existing) toReplace.push({ existing, title: n.title, content: n.content });
+    if (existing) toReplace.push({ existing, title: n.title, content: n.content, folder: n.folder || '' });
     else toCreate.push(n);
   }
   return { toCreate, toReplace };

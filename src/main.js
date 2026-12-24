@@ -34,12 +34,20 @@ const state = {
   current: null, // la note ouverte
   dirty: false, // vrai si la note ouverte a des modifications pas encore enregistrées
   mode: readSetting('mode', 'edit'), // 'edit' ou 'read'
+  openFolders: new Set(readJson('openFolders', [])), // dossiers ouverts dans la barre latérale
 };
 
 // ---------- Réglages mémorisés (petites préférences, pas les notes) ----------
 function readSetting(key, fallback) {
   try {
     return localStorage.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function readJson(key, fallback) {
+  try {
+    return JSON.parse(readSetting(key, 'null')) ?? fallback;
   } catch {
     return fallback;
   }
@@ -158,13 +166,14 @@ async function importFiles(fileList) {
   }
   await flushSave();
   for (const n of toCreate) {
-    const note = createNote(n.title, n.content);
+    const note = createNote(n.title, n.content, n.folder);
     state.notes.push(note);
     await store.put(note);
   }
   if (replace) {
     for (const r of toReplace) {
       r.existing.content = r.content;
+      r.existing.folder = r.folder;
       await store.put(r.existing);
     }
   }
@@ -186,7 +195,8 @@ function showView(name) {
 }
 
 function refreshSidebar() {
-  renderNoteList(el.list, state.notes, state.current?.id);
+  renderNoteList(el.list, state.notes, state.current?.id, state.openFolders);
+  writeSetting('openFolders', JSON.stringify([...state.openFolders]));
 }
 
 function setMode(mode) {
@@ -292,6 +302,18 @@ function bindEvents() {
   $('backdrop').addEventListener('click', closeSidebar);
   // Toucher une note dans la liste referme le menu (même si c'est la note déjà ouverte).
   el.list.addEventListener('click', (e) => e.target.closest('a') && closeSidebar());
+  // Ouvrir / fermer un dossier : on s'en souvient (l'événement « toggle » ne remonte pas, d'où `true`).
+  el.list.addEventListener(
+    'toggle',
+    (e) => {
+      const path = e.target.dataset?.path;
+      if (path === undefined) return;
+      if (e.target.open) state.openFolders.add(path);
+      else state.openFolders.delete(path);
+      writeSetting('openFolders', JSON.stringify([...state.openFolders]));
+    },
+    true,
+  );
   el.btnEdit.addEventListener('click', () => setMode('edit'));
   el.btnRead.addEventListener('click', () => setMode('read'));
 

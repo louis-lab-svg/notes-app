@@ -13,14 +13,23 @@ export function buildZip(notes) {
   return zipSync(files);
 }
 
-/** « dossier/Ma note.md » → « Ma note » (null si ce n'est pas une note .md à importer). */
-function titleFromPath(path) {
+/**
+ * « dossier/Ma note.md » → { title: « Ma note » } ou { reason } si ce n'est pas une note à importer.
+ */
+export function classifyPath(path) {
   const parts = path.split('/');
   const name = parts.pop();
   // On ignore les fichiers cachés, les dossiers système (.obsidian, .trash) et ceux ajoutés par macOS.
-  if (parts.some((p) => p.startsWith('.') || p === '__MACOSX') || name.startsWith('.')) return null;
+  if (parts.some((p) => p.startsWith('.') || p === '__MACOSX') || name.startsWith('.')) {
+    return { reason: 'fichier caché ou réglages Obsidian' };
+  }
   const m = name.match(/^(.+)\.(md|markdown)$/i);
-  return m ? cleanTitle(m[1].normalize('NFC')) || null : null;
+  if (!m) {
+    const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+    return { reason: ext ? `pas une note (.${ext})` : 'pas une note (sans extension)' };
+  }
+  const title = cleanTitle(m[1].normalize('NFC'));
+  return title ? { title } : { reason: 'nom de fichier vide' };
 }
 
 const decode = (bytes) => strFromU8(bytes).replace(/^﻿/, ''); // retire l'éventuel « BOM » invisible
@@ -28,19 +37,29 @@ const decode = (bytes) => strFromU8(bytes).replace(/^﻿/, ''); // retire l'éve
 /**
  * Lit des fichiers choisis par l'utilisateur.
  * @param files [{ name, bytes: Uint8Array }]
- * @returns { notes: [{ title, content }], ignored: [noms de fichiers non importés] }
+ * @returns { notes: [{ title, content }], ignored: [{ path, reason }] }
  */
 export function readFiles(files) {
   const found = [];
   const ignored = [];
   const add = (path, bytes) => {
-    const title = titleFromPath(path);
-    if (title) found.push({ title, content: decode(bytes) });
-    else if (!path.endsWith('/')) ignored.push(path);
+    if (path.endsWith('/')) return; // simple dossier dans le .zip
+    const c = classifyPath(path);
+    if (c.title) found.push({ title: c.title, content: decode(bytes) });
+    else ignored.push({ path, reason: c.reason });
   };
   for (const { name, bytes } of files) {
-    if (/\.zip$/i.test(name)) {
-      for (const [path, data] of Object.entries(unzipSync(bytes))) add(path, data);
+    // On n'ouvre que les .zip choisis directement. Un .zip rangé DANS un coffre
+    // (chemin avec « / ») est une pièce jointe : il est ignoré, pas importé.
+    if (/\.zip$/i.test(name) && !name.includes('/')) {
+      let entries;
+      try {
+        entries = unzipSync(bytes);
+      } catch {
+        ignored.push({ path: name, reason: 'archive .zip illisible' });
+        continue;
+      }
+      for (const [path, data] of Object.entries(entries)) add(path, data);
     } else {
       add(name, bytes);
     }
@@ -50,7 +69,7 @@ export function readFiles(files) {
   const notes = [];
   for (const n of found) {
     const key = titleKey(n.title);
-    if (seen.has(key)) ignored.push(`${n.title}.md (en double)`);
+    if (seen.has(key)) ignored.push({ path: `${n.title}.md`, reason: 'en double (même titre qu’une autre note)' });
     else {
       seen.add(key);
       notes.push(n);

@@ -33,8 +33,21 @@ describe('export / import', () => {
       { title: 'Plan', content: 'plan' },
       { title: 'Journal', content: 'journal' },
     ]);
-    expect(ignored).toContain('Coffre/image.png');
-    expect(ignored).toContain('Plan.md (en double)');
+    expect(ignored).toContainEqual({ path: 'Coffre/image.png', reason: 'pas une note (.png)' });
+    expect(ignored).toContainEqual({ path: 'Coffre/.obsidian/app.json', reason: 'fichier caché ou réglages Obsidian' });
+    expect(ignored.find((i) => i.path === 'Plan.md').reason).toMatch(/en double/);
+  });
+
+  it('n’ouvre pas un .zip rangé dans un dossier du coffre, et survit à un .zip illisible', () => {
+    const inner = zipSync({ 'Cachée.md': strToU8('ne doit pas être importée') });
+    const { notes: got, ignored } = readFiles([
+      { name: 'Coffre/Note.md', bytes: strToU8('ok') },
+      { name: 'Coffre/sauvegarde.zip', bytes: inner },
+      { name: 'cassé.zip', bytes: strToU8('pas un zip') },
+    ]);
+    expect(got.map((n) => n.title)).toEqual(['Note']);
+    expect(ignored).toContainEqual({ path: 'Coffre/sauvegarde.zip', reason: 'pas une note (.zip)' });
+    expect(ignored).toContainEqual({ path: 'cassé.zip', reason: 'archive .zip illisible' });
   });
 
   it('importe des fichiers .md séparés et normalise les accents macOS (NFD → NFC)', () => {

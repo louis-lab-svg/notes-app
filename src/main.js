@@ -244,7 +244,7 @@ function setMode(mode) {
 function renderPreview() {
   if (!state.current) return;
   const exists = (title) => Boolean(findByTitle(state.notes, title));
-  el.preview.innerHTML = renderMarkdown(state.current.content, exists);
+  el.preview.innerHTML = renderMarkdown(state.current.content, exists, state.notes);
   // Les cases à cocher sont désactivées par défaut : on les rend cliquables.
   el.preview.querySelectorAll('input[type="checkbox"]').forEach((box, i) => {
     box.disabled = false;

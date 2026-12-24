@@ -13,6 +13,7 @@ import { readFiles, isNoteFile } from '../src/io/zip.js';
 import { unresolvedLinks, groupByReason } from '../src/io/report.js';
 import { splitFrontmatter } from '../src/core/frontmatter.js';
 import { planMerge, sourceOf } from '../src/io/merge.js';
+import { runQuery } from '../src/core/query.js';
 import { toHtml, parseCallout } from '../src/core/markdown.js';
 
 const args = process.argv.slice(2);
@@ -80,7 +81,7 @@ console.log(`\n🏷️  Propriétés : ${withProps.length} note(s) en ont, ${bad
 show(badProps.map((x) => x.n.title));
 
 // Rendu complet de chaque note en mémoire, pour repérer ce qui resterait affiché en clair.
-const rendered = notes.map((n) => ({ n, html: toHtml(n.content) }));
+const rendered = notes.map((n) => ({ n, html: toHtml(n.content, () => true, notes) }));
 const nCallouts = rendered.reduce((s, r) => s + (r.html.match(/class="callout"/g) || []).length, 0);
 const withCallouts = rendered.filter((r) => r.html.includes('class="callout"'));
 const unknown = new Set();
@@ -103,5 +104,16 @@ const mathErrors = rendered.flatMap((r) =>
 console.log(`\n🧮 Formules : ${nMath} dans ${withMath.length} note(s) — ${mathErrors.length} que KaTeX ne sait pas dessiner`);
 show(withMath.map((r) => r.n.title));
 if (mathErrors.length) show(mathErrors);
+
+// Recherches ```query, liens vers des fichiers (.canvas, .base…) et vers des dossiers du Mac (file://)
+const queries = [];
+for (const n of notes) for (const m of n.content.matchAll(/^```query[ \t]*\n([\s\S]*?)^```/gm)) {
+  const r = runQuery(m[1], notes);
+  queries.push(`${n.title} : ${m[1].trim()} → ${r.unsupported ? `non prise en charge (${r.unsupported})` : `${r.results.length} résultat(s)`}`);
+}
+console.log(`\n🔎 Recherches intégrées : ${queries.length}`);
+show(queries);
+const fileLinks = rendered.reduce((s, r) => s + (r.html.match(/class="file-link/g) || []).length, 0);
+console.log(`📄 Liens vers des fichiers ou dossiers non importés (affichés en étiquette) : ${fileLinks}`);
 
 console.log('\n(Lecture seule : aucun fichier n’a été écrit.)\n');

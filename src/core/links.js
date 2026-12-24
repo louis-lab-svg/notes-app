@@ -26,11 +26,23 @@ export function parseLinkInner(inner) {
   const [target, ...headingParts] = targetPart.split('#');
   if (!target.trim()) return null;
   return {
-    target: target.trim(),
+    target: withoutMd(target.trim()),
     heading: headingParts.length ? headingParts.join('#').trim() : null,
     alias: aliasParts.length ? aliasParts.join('|').trim() : null,
   };
 }
+
+// Liens vers des fichiers qui ne sont pas des notes (carte .canvas, vue .base, image, PDF…) :
+// l'appli ne les importe pas, ils ne comptent ni dans le graphe ni dans les mentions liées.
+const FILE_EXT = /\.(canvas|base|png|jpe?g|gif|svg|webp|bmp|avif|pdf|mp3|wav|m4a|ogg|mp4|mov|webm|zip|docx?|xlsx?|pptx?|csv|html?)$/i;
+
+/** « Carte.canvas » → 'canvas' ; « Ma note » ou « Ma note.md » → null. */
+export function fileExtension(target) {
+  return target.match(FILE_EXT)?.[1].toLowerCase() ?? null;
+}
+
+/** [[Ma note.md]] vise la note « Ma note », comme dans Obsidian. */
+const withoutMd = (target) => target.replace(/\.md$/i, '');
 
 /** Tous les liens d'un texte, dans l'ordre : [{ target, heading, alias }]. */
 export function parseLinks(markdown) {
@@ -49,6 +61,7 @@ export function parseLinks(markdown) {
 export function linkTargets(markdown) {
   const seen = new Map();
   for (const { target } of parseLinks(markdown)) {
+    if (fileExtension(target)) continue; // fichier, pas une note
     const key = titleKey(target);
     if (!seen.has(key)) seen.set(key, target);
   }

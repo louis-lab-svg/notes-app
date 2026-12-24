@@ -16,7 +16,7 @@
 - [x] 3. Dossiers : chaque note garde son dossier, arborescence dans la barre latérale, export avec dossiers
 - [x] 4. Importer un coffre (dossier sur Mac, .zip sur iPhone) ; réimport sans doublon, la version la plus récente gagne, récapitulatif
 - [x] 5. Formules `$…$` / `$$…$$` avec KaTeX (règles d'Obsidian, hors connexion)
-- [ ] 6. Liens `.canvas` / `.base` / `file://` et blocs ```` ```query ```` (`path:` et `tag:`)
+- [x] 6. Liens `.canvas` / `.base` / `file://` et blocs ```` ```query ```` (`path:` et `tag:`)
 - [ ] 7. Captures PC + téléphone, README « Importer mon coffre Obsidian », mise en ligne
 
 Choix de Louis (2026-12-24) : bloc Propriétés, arborescence, KaTeX, la plus récente gagne au réimport.

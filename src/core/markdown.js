@@ -3,16 +3,20 @@
 import { Marked } from 'marked';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
-import { parseLinkInner } from './links.js';
+import { parseLinkInner, fileExtension } from './links.js';
+import { runQuery } from './query.js';
 import { splitFrontmatter, tagsOf } from './frontmatter.js';
 
 const escapeHtml = (s) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// Fonction « cette note existe-t-elle ? », fournie à chaque rendu.
+// Fournis à chaque rendu : « cette note existe-t-elle ? » et la liste des notes (pour les recherches).
 let noteExists = () => true;
+let allNotes = [];
 
 const md = new Marked({ gfm: true, breaks: true });
+
+const FILE_ICONS = { canvas: '🗺️', base: '🗃️', pdf: '📕', png: '🖼️', jpg: '🖼️', jpeg: '🖼️', gif: '🖼️', svg: '🖼️', webp: '🖼️' };
 
 // Extension : [[Note]] et [[Note|texte]] deviennent des liens cliquables.
 md.use({
@@ -22,15 +26,26 @@ md.use({
       level: 'inline',
       start(src) {
         const i = src.indexOf('[[');
-        return i < 0 ? undefined : i;
+        if (i < 0) return undefined;
+        return i > 0 && src[i - 1] === '!' ? i - 1 : i; // « ![[…]] » : intégration
       },
       tokenizer(src) {
-        const m = /^!?\[\[([^[\]\n]+?)\]\]/.exec(src);
-        const link = m && parseLinkInner(m[1]);
+        const m = /^(!?)\[\[([^[\]\n]+?)\]\]/.exec(src);
+        const link = m && parseLinkInner(m[2]);
         if (!link) return undefined;
-        return { type: 'wikilink', raw: m[0], target: link.target, text: link.alias || link.target };
+        return { type: 'wikilink', raw: m[0], target: link.target, text: link.alias || link.target, embed: m[1] === '!' };
       },
       renderer(token) {
+        const ext = fileExtension(token.target);
+        if (ext) {
+          // Carte .canvas, vue .base, image, PDF… : pas importés → étiquette, et surtout pas de note vide créée au clic.
+          const name = escapeHtml(token.target.split('/').pop());
+          const label = token.embed ? `Contenu intégré « ${name} »` : escapeHtml(token.text);
+          return (
+            `<span class="file-link${token.embed ? ' embed' : ''}" title="Fichier .${ext} : à ouvrir dans Obsidian">` +
+            `<span aria-hidden="true">${FILE_ICONS[ext] || '📄'}</span> ${label} <small>(.${ext}, à ouvrir dans Obsidian)</small></span>`
+          );
+        }
         const cls = noteExists(token.target) ? 'wikilink' : 'wikilink missing';
         return `<a href="#" class="${cls}" data-target="${escapeHtml(token.target)}">${escapeHtml(token.text)}</a>`;
       },
@@ -139,6 +154,44 @@ function calloutHtml(c) {
   return `<div ${attrs}><div class="callout-title">${title}</div>${body}</div>\n`;
 }
 
+// ---------- Recherches intégrées (```query) et liens vers des fichiers du Mac (file://) ----------
+function queryHtml(text) {
+  const { results, unsupported } = runQuery(text, allNotes);
+  const head = `<div class="query-head"><span aria-hidden="true">🔎</span> Recherche <code>${escapeHtml(text.trim())}</code>`;
+  if (unsupported) {
+    return `<div class="query-block">${head}</div><p class="query-empty">Recherche non prise en charge par l’appli (« ${escapeHtml(unsupported)} ») : à ouvrir dans Obsidian.</p></div>\n`;
+  }
+  const items = results
+    .slice(0, 100)
+    .map((n) => `<li><a href="#" class="wikilink" data-target="${escapeHtml(n.title)}">${escapeHtml(n.title)}</a>${n.folder ? ` <small>${escapeHtml(n.folder)}</small>` : ''}</li>`)
+    .join('');
+  const more = results.length > 100 ? `<p class="query-empty">… et ${results.length - 100} autre(s)</p>` : '';
+  const body = results.length ? `<ul>${items}</ul>${more}` : '<p class="query-empty">Aucune note trouvée.</p>';
+  return `<div class="query-block">${head} · ${results.length} résultat(s)</div>${body}</div>\n`;
+}
+
+md.use({
+  renderer: {
+    code(token) {
+      return token.lang?.trim().toLowerCase() === 'query' ? queryHtml(token.text) : false;
+    },
+    link(token) {
+      if (!/^file:/i.test(token.href)) return false;
+      // Les navigateurs (et l'iPhone) ne peuvent pas ouvrir un dossier du Mac depuis une page web.
+      let path = token.href;
+      try {
+        path = decodeURI(token.href.replace(/^file:\/\//i, ''));
+      } catch {
+        /* chemin mal encodé : affiché tel quel */
+      }
+      return (
+        `<span class="file-link" title="${escapeHtml(path)}"><span aria-hidden="true">📁</span> ${this.parser.parseInline(token.tokens)}` +
+        ` <small>(dossier du Mac, à ouvrir dans le Finder)</small></span>`
+      );
+    },
+  },
+});
+
 md.use({
   renderer: {
     blockquote(token) {
@@ -190,14 +243,16 @@ export function propertiesHtml({ raw, props, error }) {
 /**
  * Markdown → HTML, SANS nettoyage (utilisable dans les tests, hors navigateur).
  * @param exists (titre) => booléen, pour griser les liens vers des notes inexistantes
+ * @param notes  toutes les notes (pour les blocs ```query)
  */
-export function toHtml(source, exists = () => true) {
+export function toHtml(source, exists = () => true, notes = []) {
   noteExists = exists;
+  allNotes = notes;
   const fm = splitFrontmatter(source);
   return propertiesHtml(fm) + md.parse(fm.body);
 }
 
 /** Markdown → HTML nettoyé par DOMPurify, prêt à afficher. */
-export function renderMarkdown(source, exists = () => true) {
-  return DOMPurify.sanitize(toHtml(source, exists), { ADD_ATTR: ['open'] });
+export function renderMarkdown(source, exists = () => true, notes = []) {
+  return DOMPurify.sanitize(toHtml(source, exists, notes), { ADD_ATTR: ['open'] });
 }

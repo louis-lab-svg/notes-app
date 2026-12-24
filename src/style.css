@@ -412,6 +412,50 @@ body {
   padding: 4px 8px;
 }
 
+/* ---------- Ce qu'Obsidian seul sait ouvrir : fichiers, dossiers du Mac, recherches ---------- */
+.markdown .file-link {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--bg-hover);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.markdown .file-link small {
+  color: var(--muted);
+}
+.markdown .file-link.embed {
+  display: block;
+  margin: 0.8em 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  background: var(--bg-side);
+}
+.markdown .query-block {
+  margin: 0.8em 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-side);
+}
+.markdown .query-head {
+  font-size: 0.85rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.markdown .query-block ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+.markdown .query-block li small {
+  color: var(--muted);
+}
+.markdown .query-empty {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-style: italic;
+}
+
 /* ---------- Formules (KaTeX) ---------- */
 .markdown .katex {
   font-size: 1.08em;

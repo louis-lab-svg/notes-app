@@ -11,7 +11,7 @@
 
 ### v1.1 — Importer le coffre Obsidian (avant la synchro)
 - [x] 0. Script de vérification en lecture seule (`npm run check-vault -- "<chemin du coffre>"`)
-- [ ] 1. Propriétés YAML → bloc « Propriétés » repliable (tags en pastilles, liens cliquables)
+- [x] 1. Propriétés YAML → bloc « Propriétés » repliable (tags en pastilles, liens cliquables)
 - [ ] 2. Callouts `> [!type]`, repliables (`-` fermé, `+` ouvert), colorés par type
 - [ ] 3. Dossiers : chaque note garde son dossier, arborescence dans la barre latérale, export avec dossiers
 - [ ] 4. Importer un coffre (dossier sur Mac, .zip sur iPhone) ; réimport sans doublon, la version la plus récente gagne, récapitulatif

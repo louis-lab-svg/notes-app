@@ -308,6 +308,62 @@ body {
   padding: 4px 8px;
 }
 
+/* ---------- Bloc « Propriétés » (YAML du haut de la note) ---------- */
+.markdown details.props {
+  margin: 0 0 1.2em;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-side);
+  font-size: 0.9rem;
+}
+.markdown details.props > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 2px 0;
+}
+.markdown details.props > summary small {
+  font-weight: 400;
+}
+.markdown .props-table {
+  width: 100%;
+  margin-top: 6px;
+  table-layout: fixed;
+}
+.markdown .props-table th,
+.markdown .props-table td {
+  border: 0;
+  padding: 3px 6px;
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.markdown .props-table th {
+  width: 10em;
+  color: var(--muted);
+  font-weight: 400;
+}
+.markdown .tag,
+.markdown .chip {
+  display: inline-block;
+  margin: 1px 0;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--link);
+  font-size: 0.85em;
+  line-height: 1.7;
+}
+.markdown .chip {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.markdown .empty-value {
+  color: var(--missing);
+  font-style: italic;
+}
+
 /* ---------- Téléphone et petits écrans ---------- */
 @media (max-width: 768px) {
   #sidebar {

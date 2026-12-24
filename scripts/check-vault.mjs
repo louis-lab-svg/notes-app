@@ -11,6 +11,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { readFiles } from '../src/io/zip.js';
 import { unresolvedLinks, groupByReason } from '../src/io/report.js';
+import { splitFrontmatter } from '../src/core/frontmatter.js';
 
 const args = process.argv.slice(2);
 const all = args.includes('--tout');
@@ -65,4 +66,11 @@ for (const [reason, items] of groupByReason(broken)) {
   console.log(`   • ${reason} : ${items.length}`);
   show(items.map((i) => `${i.from} → [[${i.target}]]`));
 }
+// ---------- Formats Obsidian : ce que l'appli sait afficher ----------
+const fms = notes.map((n) => ({ n, fm: splitFrontmatter(n.content) }));
+const withProps = fms.filter((x) => x.fm.raw !== null);
+const badProps = withProps.filter((x) => x.fm.error);
+console.log(`\n🏷️  Propriétés : ${withProps.length} note(s) en ont, ${badProps.length} illisible(s) (affichées telles quelles)`);
+show(badProps.map((x) => x.n.title));
+
 console.log('\n(Lecture seule : aucun fichier n’a été écrit.)\n');

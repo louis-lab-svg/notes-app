@@ -406,6 +406,13 @@ body {
 .markdown table {
   border-collapse: collapse;
 }
+/* Un tableau plus large que l'écran défile dans son propre cadre (au lieu de faire déborder toute la note). */
+.markdown table:not(.props-table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 .markdown th,
 .markdown td {
   border: 1px solid var(--border);
@@ -448,6 +455,7 @@ body {
   padding-left: 20px;
 }
 .markdown .query-block li small {
+  display: inline-block; /* le dossier passe à la ligne d'un bloc, sans être coupé */
   color: var(--muted);
 }
 .markdown .query-empty {

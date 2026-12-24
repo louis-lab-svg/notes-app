@@ -17,9 +17,9 @@
 - [x] 4. Importer un coffre (dossier sur Mac, .zip sur iPhone) ; réimport sans doublon, la version la plus récente gagne, récapitulatif
 - [x] 5. Formules `$…$` / `$$…$$` avec KaTeX (règles d'Obsidian, hors connexion)
 - [x] 6. Liens `.canvas` / `.base` / `file://` et blocs ```` ```query ```` (`path:` et `tag:`)
-- [ ] 7. Captures PC + téléphone, README « Importer mon coffre Obsidian », mise en ligne
+- [x] 7. Captures PC + téléphone, README « Importer mon coffre Obsidian », mise en ligne
 
-Choix de Louis (2026-12-24) : bloc Propriétés, arborescence, KaTeX, la plus récente gagne au réimport.
+Choix validés (2026-12-24) : bloc Propriétés, arborescence, KaTeX, la plus récente gagne au réimport.
 Règles : lecture seule sur le coffre ; aucune vraie note dans le dépôt (tests sur de fausses notes) ; les notes déjà dans l'appli ne disparaissent jamais.
 Hors périmètre : synchro (v2), fichiers .canvas/.base, images, PDF, modifier les propriétés depuis l'appli.
 
